@@ -1,13 +1,30 @@
 // Smooth Scrolling for Navigation Links
+// Offset for fixed navbar so sections aren't hidden on arrival
+const getNavbarOffset = () => {
+    const nav = document.querySelector('.navbar');
+    return nav ? nav.offsetHeight + 12 : 0;
+};
+
+function smoothScrollTo(target) {
+    const top = target.getBoundingClientRect().top + window.pageYOffset - getNavbarOffset();
+    window.scrollTo({ top, behavior: 'smooth' });
+}
+
 document.querySelectorAll('a[href^="#"]').forEach(anchor => {
     anchor.addEventListener('click', function (e) {
-        e.preventDefault();
         const target = document.querySelector(this.getAttribute('href'));
         if (target) {
-            target.scrollIntoView({
-                behavior: 'smooth',
-                block: 'start'
-            });
+            e.preventDefault();
+            smoothScrollTo(target);
+
+            // Close mobile menu after navigating
+            const menu = document.querySelector('.nav-menu');
+            const burger = document.querySelector('.hamburger');
+            if (menu && menu.classList.contains('active')) {
+                menu.classList.remove('active');
+                if (burger) burger.classList.remove('active');
+                document.body.style.overflow = '';
+            }
         }
     });
 });
@@ -35,6 +52,8 @@ const navMenu = document.querySelector('.nav-menu');
 hamburger.addEventListener('click', () => {
     hamburger.classList.toggle('active');
     navMenu.classList.toggle('active');
+    // Lock body scroll when menu is open
+    document.body.style.overflow = navMenu.classList.contains('active') ? 'hidden' : '';
 });
 
 // Add mobile menu styles dynamically
@@ -43,15 +62,21 @@ const mobileMenuStyles = `
         .nav-menu.active {
             display: flex;
             position: fixed;
-            top: 70px;
+            top: calc(70px + env(safe-area-inset-top));
             left: 0;
             width: 100%;
             flex-direction: column;
             background: rgba(255, 255, 255, 0.98);
             backdrop-filter: blur(10px);
             padding: 2rem;
+            padding-bottom: calc(2rem + env(safe-area-inset-bottom));
             box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
             animation: slideDown 0.3s ease;
+        }
+        .nav-menu.active .nav-link {
+            padding: 0.75rem 0;
+            font-size: 1.1rem;
+            text-align: center;
         }
         
         @keyframes slideDown {
@@ -82,6 +107,15 @@ const mobileMenuStyles = `
 const styleSheet = document.createElement('style');
 styleSheet.textContent = mobileMenuStyles;
 document.head.appendChild(styleSheet);
+
+// Close menu if resizing to desktop
+window.addEventListener('resize', () => {
+    if (window.innerWidth > 768 && navMenu.classList.contains('active')) {
+        navMenu.classList.remove('active');
+        hamburger.classList.remove('active');
+        document.body.style.overflow = '';
+    }
+});
 
 // Active Navigation Link
 const sections = document.querySelectorAll('section[id]');
@@ -306,55 +340,57 @@ window.addEventListener('load', () => {
     }, 100);
 });
 
-// Add cursor follower for enhanced interactivity
-const cursorFollower = document.createElement('div');
-cursorFollower.className = 'cursor-follower';
-cursorFollower.style.cssText = `
-    width: 20px;
-    height: 20px;
-    border: 2px solid #d4a574;
-    border-radius: 50%;
-    position: fixed;
-    pointer-events: none;
-    z-index: 9999;
-    transition: transform 0.2s ease, opacity 0.2s ease;
-    opacity: 0;
-`;
-document.body.appendChild(cursorFollower);
+// Add cursor follower for enhanced interactivity (desktop pointers only)
+if (window.matchMedia('(pointer: fine)').matches) {
+    const cursorFollower = document.createElement('div');
+    cursorFollower.className = 'cursor-follower';
+    cursorFollower.style.cssText = `
+        width: 20px;
+        height: 20px;
+        border: 2px solid #d4a574;
+        border-radius: 50%;
+        position: fixed;
+        pointer-events: none;
+        z-index: 9999;
+        transition: transform 0.2s ease, opacity 0.2s ease;
+        opacity: 0;
+    `;
+    document.body.appendChild(cursorFollower);
 
-let mouseX = 0, mouseY = 0;
-let followerX = 0, followerY = 0;
+    let mouseX = 0, mouseY = 0;
+    let followerX = 0, followerY = 0;
 
-document.addEventListener('mousemove', (e) => {
-    mouseX = e.clientX;
-    mouseY = e.clientY;
-    cursorFollower.style.opacity = '0.5';
-});
+    document.addEventListener('mousemove', (e) => {
+        mouseX = e.clientX;
+        mouseY = e.clientY;
+        cursorFollower.style.opacity = '0.5';
+    });
 
-document.addEventListener('mouseleave', () => {
-    cursorFollower.style.opacity = '0';
-});
+    document.addEventListener('mouseleave', () => {
+        cursorFollower.style.opacity = '0';
+    });
 
-// Smooth cursor follower animation
-function animateCursor() {
-    followerX += (mouseX - followerX) * 0.1;
-    followerY += (mouseY - followerY) * 0.1;
-    
-    cursorFollower.style.left = followerX - 10 + 'px';
-    cursorFollower.style.top = followerY - 10 + 'px';
-    
-    requestAnimationFrame(animateCursor);
+    // Smooth cursor follower animation
+    function animateCursor() {
+        followerX += (mouseX - followerX) * 0.1;
+        followerY += (mouseY - followerY) * 0.1;
+        
+        cursorFollower.style.left = followerX - 10 + 'px';
+        cursorFollower.style.top = followerY - 10 + 'px';
+        
+        requestAnimationFrame(animateCursor);
+    }
+    animateCursor();
+
+    // Enhance cursor on hover over interactive elements
+    document.querySelectorAll('a, button, .portfolio-item, .service-card').forEach(el => {
+        el.addEventListener('mouseenter', () => {
+            cursorFollower.style.transform = 'scale(2)';
+            cursorFollower.style.borderColor = '#d4a574';
+        });
+        
+        el.addEventListener('mouseleave', () => {
+            cursorFollower.style.transform = 'scale(1)';
+        });
+    });
 }
-animateCursor();
-
-// Enhance cursor on hover over interactive elements
-document.querySelectorAll('a, button, .portfolio-item, .service-card').forEach(el => {
-    el.addEventListener('mouseenter', () => {
-        cursorFollower.style.transform = 'scale(2)';
-        cursorFollower.style.borderColor = '#d4a574';
-    });
-    
-    el.addEventListener('mouseleave', () => {
-        cursorFollower.style.transform = 'scale(1)';
-    });
-});
